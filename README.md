@@ -21,6 +21,7 @@ External transfer: 20 cohorts (12 TMT, 3 iTRAQ, 5 label-free), 2,560 samples, sc
 | `04. xgb/` | Methods – XGBoost; Suppl. S1.2, S4.2 | 80/20 pipeline (primary), LOO pipeline, LOO merge and analysis. |
 | `05. ccle_res_analysis/` | Results – Table 1, Figs 2–4, S2–S5 | Matched benchmark, same-gene proxies, cascade, HPA and pan-atlas analysis. |
 | `06. validation/` | Results – external transfer, Figs 5–7, S6–S9 | 20-cohort external validation, Xu et al. comparison, scTranslator benchmarks. |
+| `07. sctranslator/` | Methods – scTranslator; Table 1, Table 2, Suppl. S3 | scTranslator fine-tuned on CCLE, transferred to the 20 cohorts without refitting, and given 10 or 20 samples of each cohort. |
 | `external/` (git-ignored) | — | scTranslator code and checkpoints. Copy from `research_data/00_external`. |
 
 Every folder has its own README listing its inputs, outputs and run order.
@@ -44,7 +45,7 @@ Every folder has its own README listing its inputs, outputs and run order.
 conda create -n prot_rna python=3.10 -y
 conda activate prot_rna
 pip install -r requirements.txt
-# optional, scTranslator notebooks only:
+# optional, the scTranslator notebooks and all of `07. sctranslator/`:
 pip install torch
 ```
 
@@ -64,6 +65,7 @@ The order follows the data dependencies, which is not always the folder number.
 | 8 | `06/notebooks` 1 → 2 → 3 → 4 → 5 | External matrices and exploratory LOO-model transfer |
 | 9 | `06/notebooks` 6 → 7 → 8 → 9 → 10 | Paper external validation (Figs 5–7, S6–S9, Table 2) |
 | 10 | `06/scTranslator-validation-newdata` (optional) | scTranslator on external platforms |
+| 11 | `07` `extract_enet_coefs` → `finetune_ccle` → `ccle_benchmark_metrics` → `external_transfer` → `external_fewshot` → `external_analysis` | scTranslator rows of Tables 1 and 2, Suppl. S3 |
 
 ## Data folders
 Each stage folder has exactly **one `data/` folder** holding all of its inputs and shared intermediate files. The code in its subfolders reads `../data/` (or `data/` from the stage root). Files that one stage passes to another (for example `transcriptomics_filtered.joblib`) are copied or symlinked between stage `data/` folders. `research_data/` mirrors this layout.
