@@ -1,15 +1,11 @@
-# data/
+# Private inputs
 
-Everything this stage reads. Git-ignored, like every other stage's data folder; the files belong in `research_data/07. sctranslator/`.
+Use the project data share. The root driver resolves files centrally, so copying data to every stage is unnecessary.
 
-| File | Where it comes from |
-|---|---|
-| `transcriptomics_filtered.joblib`, `proteomics_matched.joblib` | `01. pre-processing` output, copied |
-| `scTranslator_10K.pt` | Liu et al. 2026 checkpoint |
-| `res_enet_zbig/` | `03. elasticNet/data/res_enet_zbig`, copied or symlinked |
-| `enet_zbig_coefs.npz`, `enet_zbig_test_metrics.csv` | written by `extract_enet_coefs.py` |
-| `Collection_A/<cohort>/{protein,RNA}_matrix_*row*col.txt` | `06. validation/data/Collection_A`, copied or symlinked. `brain/rows_metadata.csv` must be present. |
-| `val_data/{TMT,iTRAQ,LabelFree}_{transcriptomics,proteomics}.joblib` | `06. validation/data/val_data`, copied |
-| `matched_proteins.txt` (optional) | one protein per line, the matched set for Table 1 |
+- Filtered RNA and matched protein joblibs from stage 01, same ordered CCLE rows.
+- The released 10K model, its original repository and ID dictionaries under code/model/ID_dic.
+- The released zero-shot CCLE prediction NPZ and historical PCC list for comparison.
+- Stage 05 Collection_A source matrices and brain/rows_metadata.csv. Each cohort needs RNA_matrix_*row*col.txt and protein_matrix_*row*col.txt, tab-delimited, features in rows. Flat names prefixed with cohort__ are accepted.
+- Verified deidentified patient crosswalk for the adaptation analysis. Keep identifiers private.
 
-The cohort folder names are the same 20 the `06. validation` README lists, and the loader accepts either `<cohort>/RNA_matrix_*.txt` or a flat `<cohort>__RNA_matrix_*.txt`.
+The root runbook lists paths and optional historical inputs. Use only trusted checkpoint, pickle, HDF5 and joblib sources.

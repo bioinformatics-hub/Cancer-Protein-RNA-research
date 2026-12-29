@@ -1,6 +1,6 @@
 """Reduce the saved ElasticNet models (res_enet_zbig) to the two files the rest of this stage needs.
 
-The z-score ElasticNet models from `03. elasticNet/new_pipeline_8020` (k=5000 feature selection) are stored one h5
+The z-score ElasticNet models from `02. elasticNet/new_pipeline_8020` (k=5000 feature selection) are stored one h5
 per protein, each holding an xz-compressed pickle of the fitted estimator plus its normaliser over all 22,614 genes.
 Loading 5,113 of those for every prediction is slow, so this script writes:
 
@@ -17,7 +17,7 @@ is `test_mse / (var_test * (1 - r^2))`, whose median over proteins is 1.04 on th
 unit-variance z. ccle_benchmark_metrics.py therefore compares it directly with scTranslator's rescaled MSE.
 
 Usage:
-  python "07. sctranslator/extract_enet_coefs.py" --models <dir or zip with the *_enet_8020_zscore_fast_k5000.h5 files>
+  python "06. sctranslator/extract_enet_coefs.py" --models <dir or zip with the *_enet_8020_zscore_fast_k5000.h5 files>
 
 Reading the artifacts does not import sklearn. The estimator is unpickled through a restricted Unpickler that
 substitutes a stub for sklearn classes and allows numpy only, which keeps the output independent of the sklearn

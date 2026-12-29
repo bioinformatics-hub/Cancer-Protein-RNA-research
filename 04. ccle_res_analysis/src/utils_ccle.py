@@ -54,6 +54,7 @@ def sync_utils_globals(namespace: dict | None = None) -> None:
     set_module_globals(namespace)
 
 
+_TEST_SAMPLE_CACHE = {}
 _LAST_SYNC_SIGNATURE = None
 
 def _sync_from_caller() -> None:

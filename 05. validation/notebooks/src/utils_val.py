@@ -6,6 +6,7 @@ long reusable functions live here.
 """
 from __future__ import annotations
 
+import hashlib
 import ast
 import glob
 import json
@@ -42,6 +43,8 @@ except Exception:  # mygene is only needed by standardize_to_ccle_format.
 GROUPS = ["TMT", "iTRAQ", "LabelFree"]
 TYPES = ["Protein", "RNA"]
 OUTPUT_DIR = Path("../results_comparison_all_models")
+FEATURE_COVERAGE_CSV = OUTPUT_DIR / "feature_coverage.csv"
+output_dir = OUTPUT_DIR
 PREDICTIONS_PARQUET = OUTPUT_DIR / "eval_predictions_long.parquet"
 PREDICTIONS_CSV = OUTPUT_DIR / "eval_predictions_long.csv"
 METRICS_PROTEIN_CSV = OUTPUT_DIR / "eval_metrics_by_protein.csv"

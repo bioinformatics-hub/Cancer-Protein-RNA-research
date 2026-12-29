@@ -2,14 +2,9 @@
 
 Code for **"Protein Abundance Prediction from Bulk RNA-seq"** (Caroli, Tangherloni, Mazzara, Buffa).
 
-The workflow predicts each protein from bulk RNA-seq with models of increasing complexity and assigns the protein to the simplest one that is good enough:
+**Start with [RUNBOOK.md](RUNBOOK.md) for the revised analysis.** [AUDIT.md](AUDIT.md) explains changes from the December manuscript. Run the new commands from the repository root. The original notebook sequence below documents the earlier analysis and does not produce the revised tables.
 
-```text
-same-gene proxy -> ElasticNet -> XGBoost (-> scTranslator, reference only) -> unresolved
-```
-
-CCLE: 369 cell lines, 22,614 genes, 5,113 proteins. The 80/20 split gives 295 development samples and 74 held-out samples.
-External transfer: 20 cohorts (12 TMT, 3 iTRAQ, 5 label-free), 2,560 samples, scored without refitting.
+The revised comparison uses 295 development and 74 held-out CCLE lines. It reports the historical 4,100-protein intersection, the revised intersection, and per-method coverage separately. The cascade adds a fourth exploratory step for fine-tuned scTranslator after same-gene regression, ElasticNet and XGBoost. External sample counts are recomputed from 20 paired cohorts.
 
 ## Repository layout
 
@@ -20,6 +15,7 @@ External transfer: 20 cohorts (12 TMT, 3 iTRAQ, 5 label-free), 2,560 samples, sc
 | `03. xgb/` | Methods – XGBoost; Suppl. S1.2, S4.2 | 80/20 pipeline (primary), LOO pipeline, LOO merge and analysis. |
 | `04. ccle_res_analysis/` | Results – Table 1, Figs 2–4, S2–S5 | Matched benchmark, same-gene proxies, cascade, HPA and pan-atlas analysis. |
 | `05. validation/` | Results – external transfer, Figs 5–7, S6–S9 | 20-cohort external validation, Xu et al. comparison, scTranslator benchmarks. |
+| `06. sctranslator/` | CCLE and external benchmark | Fine-tuning, transfer and grouped adaptation. |
 | `external/` (git-ignored) | — | scTranslator code and checkpoints. Copy from `research_data/00_external`. |
 
 Every folder has its own README listing its inputs, outputs and run order.
@@ -40,14 +36,14 @@ Every folder has its own README listing its inputs, outputs and run order.
 ## Installation
 
 ```bash
-conda create -n prot_rna python=3.10 -y
+conda create -n prot_rna python=3.11 -y
 conda activate prot_rna
 pip install -r requirements.txt
-# optional, scTranslator notebooks only:
-pip install torch
+python -m unittest -v test_prna
+python prna.py check
 ```
 
-## End-to-end order
+## Historical notebook order
 
 The order follows the data dependencies, which is not always the folder number.
 
@@ -63,19 +59,9 @@ The order follows the data dependencies, which is not always the folder number.
 | 8 | `05. validation/notebooks` 6 → 7 → 8 → 9 → 10 | Paper external validation (Figs 5–7, S6–S9, Table 2) |
 | 9 | `05. validation/scTranslator-validation-newdata` (optional) | scTranslator on external platforms |
 
-## Data: one store, linked into the repo
-All data lives once in `research_data/`, a separate folder, git-ignored, shared outside git. It is organised by the stage that **produces** each dataset, with your own files in `00_external`.
-`link_research_data.py` (repo root) links every stage `data/` entry and output folder to that store. A dataset used by several stages, such as `res_enet_zbig/` used by 02, 04 and 05, is therefore stored once, and runs write straight into the store.
+## Data and figures
 
-```bash
-python link_research_data.py --store ../research_data                 # dry run: what will be linked
-python link_research_data.py --store ../research_data --migrate --apply   # move existing repo data into the store and link
-python link_research_data.py --store ../research_data --check         # status of every link
-```
-The full list of datasets and links is in `research_data/MANIFEST.xlsx`. The step-by-step setup is in `research_data/GUIDE.md`.
-
-## Figures
-Every notebook displays its figures inline and saves them to `<notebook folder>/figures_pdf/<notebook name>/`. This is handled by the first code cell (*pRNA figure routing*), which redirects every `savefig` call, including calls inside `src/` helpers.
+Set local paths in the ignored `prna.local.json` as shown in the runbook. The project data store is shared separately. Use the same frozen files on all hosts. The command-line workflow writes to `revision_runs/v2/`. For a historical notebook, use its own working directory and separate output folders. For a bitwise code reference to the original notebooks use commit `e785549`.
 
 ## Reproducibility notes
 

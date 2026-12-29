@@ -1,4 +1,4 @@
-"""paper_validation – shared module for the paper external-validation notebooks (06/notebooks 6–10).
+"""paper_validation – shared module for the paper external-validation notebooks (05/notebooks 6–10).
 
 Implements the analysis described in the paper (Methods: "Input transformation and external
 validation"; Supplementary S5):
@@ -739,8 +739,12 @@ def _work_array(work_dir: Path, family: str, cohort: str, scenario: str, shape, 
 
 def _verify_normalizer(artifact, reference, rtol=1e-3, atol=1e-4) -> bool:
     norm = artifact.get("normalizer", {})
+    ids = artifact.get("training_samples", artifact.get("training_samples_final_model", []))
+    expected = list(map(str,reference["rna_train"].index))
+    if len(ids)!=len(expected) or set(map(str,ids))!=set(expected):
+        return False
     if norm.get("method") != "zscore":
-        return True
+        return False
     cols = [str(c) for c in norm["columns"]]
     pos = pd.Index(reference["rna_columns"]).get_indexer(cols)
     if (pos < 0).any():

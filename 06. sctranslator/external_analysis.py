@@ -1,25 +1,8 @@
-"""Scores and comparisons for the external validation (tests 1-4). CPU only, a few minutes.
-
-Reads the scTranslator outputs of external_transfer.py (test 1) and, if present,
-external_fewshot.py (test 2); computes the same-gene proxy and the manuscript's ElasticNet
-(saved res_enet_zbig models, via enet_zbig_coefs.npz) on exactly the same samples and proteins.
-
-Summaries follow the manuscript's Table 2: Pearson r per protein within each cohort, the median over proteins per cohort,
-then the median of the cohort medians per platform, with a 95% bootstrap interval over cohorts (2,000 resamples).
-Two protein universes: each model's own (as in Table 2) and the matched one (proteins evaluable by every model in that
-cohort), which is the one to use for head-to-head comparisons.
-
-Test 3: cohorts split by overlap with scTranslator's bulk pretraining (extval_core.PRETRAIN_OVERLAP).
-Test 4: per cohort, the paired difference in protein-wise r (scTranslator - ElasticNet, scTranslator - proxy):
-        median over proteins, a Wilcoxon signed-rank test over proteins, and a bootstrap over the cohort's samples
-        (proteins are not independent, so the sample bootstrap is the honest interval); plus per-protein gains by
-        how well the protein's own mRNA predicts it.
-
-Usage (from the repository root, CPU):
-  python "07. sctranslator/external_analysis.py"
-Outputs (results/external_analysis/): summary_platform.csv, per_cohort.csv, overlap_split.csv,
-        paired_tests.csv, protein_gains.csv, fewshot_summary.csv, fewshot_per_cohort.csv, scores_long.csv.gz
-"""
+"""Historical exploratory summaries only. Use prna.py external and few-report for the revision."""
+import sys
+if "--legacy-exploration" not in sys.argv:
+    raise SystemExit("Use python prna.py external or python prna.py few-report. The old analysis has different baselines and targets.")
+sys.argv.remove("--legacy-exploration")
 import argparse
 import glob
 import os

@@ -49,3 +49,15 @@ desktop.ini
 /05. validation/scTranslator-validation-newdata/overlap/benchmark_results_OVERLAP_tmt
 /05. validation/scTranslator-validation-newdata/overlap/benchmark_results_OVERLAP_itraq
 /05. validation/scTranslator-validation-newdata/overlap/benchmark_results_OVERLAP_labelfree
+
+# Private research inputs and rerun outputs
+/revision_runs/
+/research_data/
+/06. sctranslator/data/*
+!/06. sctranslator/data/README.md
+/06. sctranslator/results/*
+!/06. sctranslator/results/README.md
+*.pt
+*.pth
+__pycache__/
+.ruff_cache/

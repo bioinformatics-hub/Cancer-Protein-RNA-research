@@ -11,7 +11,7 @@ Designed for project layout:
 
 This file intentionally implements a faster 80/20 workflow rather than the old
 LOO ElasticNet workflow. It saves compact H5 files containing internal test
-metrics and a final all-samples model artifact for external prediction.
+metrics and a development-only model artifact for external prediction.
 """
 
 import itertools
@@ -94,7 +94,7 @@ def compute_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> Dict[str, Any]:
     yt = y_true[mask]
     yp = y_pred[mask]
     out["test_mse"] = float(np.mean((yt - yp) ** 2))
-    if len(yt) >= 2 and np.nanstd(yt) > 0 and np.nanstd(yp) > 0:
+    if len(yt) >= 2 and np.ptp(yt) > 0 and np.ptp(yp) > 0:
         out["test_pearson_corr"] = float(np.corrcoef(yt, yp)[0, 1])
     denom = float(np.linalg.norm(yt) * np.linalg.norm(yp))
     if denom > 0:
@@ -251,7 +251,7 @@ def apply_zscore(X: pd.DataFrame, normalizer: Dict[str, Any]) -> pd.DataFrame:
 
 def apply_ranking_rows(X: pd.DataFrame) -> pd.DataFrame:
     arr = X.to_numpy(dtype=np.float32, copy=False)
-    ranked = np.argsort(np.argsort(arr, axis=1), axis=1).astype(np.float32, copy=False)
+    ranked = np.argsort(np.argsort(arr, axis=1, kind="stable"), axis=1, kind="stable").astype(np.float32, copy=False)
     denom = max(1, arr.shape[1] - 1)
     ranked = ranked / float(denom)
     return pd.DataFrame(ranked, index=X.index, columns=X.columns)
@@ -402,8 +402,7 @@ def tune_enet_params(
                 pred = est.predict(X_val_sel.to_numpy(dtype=np.float32, copy=False))
                 avg_mse[i] += mean_squared_error(y_val.to_numpy(dtype=float, copy=False), pred) / n_splits
             except Exception as e:
-                print(f"WARNING: ElasticNet CV failed for params={params}: {type(e).__name__}: {e}")
-                avg_mse[i] += 1e6 / n_splits
+                raise RuntimeError(f"CV failed for {params}") from e
 
     best_idx = int(np.argmin(avg_mse))
     best = dict(combos[best_idx])
@@ -487,25 +486,13 @@ def run_enet_8020_for_protein(
     test_pred = test_model.predict(X_test_norm[selected_train].to_numpy(dtype=np.float32, copy=False))
     metrics = compute_metrics(y_test.to_numpy(dtype=float, copy=False), test_pred)
 
-    # Final model: trained on all Dataset 1 samples for external prediction.
-    final_norm = fit_normalizer(X_work, normalization, n_bins=n_bins)
-    X_all_norm = apply_normalizer(X_work, final_norm)
-    selected_final = select_top_k_features(X_all_norm, y_work, select_k)
-    final_model = fit_enet(
-        X_all_norm[selected_final],
-        y_work,
-        clean_best_params,
-        enet_max_iter=enet_max_iter,
-        enet_tol=enet_tol,
-        enet_selection=enet_selection,
-        fit_intercept=fit_intercept,
-    )
-
+    # Export the model that actually produced the held-out predictions.
+    final_norm, selected_final, final_model = train_norm, selected_train, test_model
     coef = final_model.coef_.astype(float, copy=False)
     nonzero = int(np.sum(np.abs(coef) > 0))
 
     artifact = {
-        "artifact_kind": "final_all_samples_enet_model",
+        "artifact_kind": "development_enet_model",
         "protein": str(protein_name),
         "model": final_model,
         "normalization": normalization,
@@ -516,8 +503,8 @@ def run_enet_8020_for_protein(
         "fit_intercept": bool(fit_intercept),
         "intercept": float(final_model.intercept_) if fit_intercept else 0.0,
         "coef_nonzero_count": nonzero,
-        "n_training_samples_final_model": int(len(y_work)),
-        "training_samples_final_model": list(map(str, X_work.index)),
+        "n_training_samples_final_model": int(len(y_train)),
+        "training_samples_final_model": train_samples,
     }
 
     result = {
@@ -586,7 +573,7 @@ def save_enet_8020_h5(result: Dict[str, Any], path: str, *, compression_level: i
         h5.attrs["format"] = "minimal_protein_8020_elasticnet_h5"
         h5.attrs["format_version"] = "1.0"
         h5.attrs["protein"] = protein
-        h5.attrs["model_label"] = "final_all_samples_enet_model"
+        h5.attrs["model_label"] = "development_enet_model"
 
         g = h5.create_group("metrics")
         write_dataset_compressed(g, "json", np.frombuffer(metrics_json, dtype=np.uint8), compression_level=compression_level)

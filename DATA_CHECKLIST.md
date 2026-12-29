@@ -1,4 +1,6 @@
-# pRNA – what goes in each `data/` folder (paper branch)
+# pRNA – what goes in each `data/` folder (historical notebooks)
+
+For the revised analysis, see [RUNBOOK.md](RUNBOOK.md) and [stage 06 inputs](06.%20sctranslator/data/README.md). Historical stage 05 processed targets are optional audit inputs.
 
 Every stage has **one** `data/` folder. The tables below list what must be in it before you run that stage's notebooks and scripts, and what the stage writes there itself.
 

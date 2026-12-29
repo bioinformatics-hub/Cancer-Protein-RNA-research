@@ -63,37 +63,12 @@ def _fit_zscore_normalizer(X_train: pd.DataFrame) -> Dict[str, Any]:
     }
 
 
-def _fit_rank_normalizer(X_train: pd.DataFrame) -> Dict[str, Any]:
-    sorted_values = {}
-    for col in X_train.columns:
-        arr = X_train[col].to_numpy(dtype=np.float32, copy=False)
-        arr = arr[np.isfinite(arr)]
-        sorted_values[str(col)] = np.sort(arr.astype(np.float32, copy=False))
-    return {
-        "method": "rank",
-        "columns": list(map(str, X_train.columns)),
-        "sorted_values": sorted_values,
-    }
+def _fit_rank_normalizer(X_train):
+    return {"method":"rank","columns":list(X_train.columns),"axis":"sample"}
 
 
-def _fit_qbin_normalizer(X_train: pd.DataFrame, n_bins: int) -> Dict[str, Any]:
-    if n_bins < 2:
-        raise ValueError("qbin normalization requires at least 2 bins.")
-    qs = np.linspace(0.0, 1.0, n_bins + 1)[1:-1]
-    edges = {}
-    for col in X_train.columns:
-        arr = X_train[col].to_numpy(dtype=np.float32, copy=False)
-        arr = arr[np.isfinite(arr)]
-        if arr.size == 0:
-            edges[str(col)] = np.array([], dtype=np.float32)
-        else:
-            edges[str(col)] = np.unique(np.nanquantile(arr, qs).astype(np.float32))
-    return {
-        "method": f"qbin{int(n_bins)}",
-        "n_bins": int(n_bins),
-        "columns": list(map(str, X_train.columns)),
-        "edges": edges,
-    }
+def _fit_qbin_normalizer(X_train, n_bins):
+    return {"method":f"qbin{n_bins}","columns":list(X_train.columns),"axis":"sample","n_bins":n_bins}
 
 
 def fit_normalizer(X_train: pd.DataFrame, normalization: str) -> Dict[str, Any]:
@@ -122,6 +97,20 @@ def apply_normalizer_to_frame(X: pd.DataFrame, normalizer: Dict[str, Any]) -> pd
         out = ((arr - normalizer["mean"]) / normalizer["std"]).astype(np.float32, copy=False)
         return pd.DataFrame(out, index=X_aligned.index, columns=cols)
 
+    # Retain ability to read old feature-wise artifacts.
+    if normalizer.get("axis") == "sample":
+        arr = X_aligned.to_numpy(dtype=float, copy=True)
+        if method == "rank":
+            vals = np.argsort(np.argsort(arr,axis=1,kind="stable"), axis=1,kind="stable") / max(1,arr.shape[1]-1)
+        else:
+            n = normalizer["n_bins"]
+            vals = np.zeros_like(arr)
+            for i, row in enumerate(arr):
+                mask = np.isfinite(row) & (row != 0)
+                if mask.any():
+                    q = np.quantile(row[mask],np.linspace(0,1,n))
+                    vals[i,mask] = (n - np.searchsorted(q,row[mask],side="left")) / n
+        return pd.DataFrame(vals.astype(np.float32),index=X_aligned.index,columns=cols)
     if method == "rank":
         out = np.full((X_aligned.shape[0], len(cols)), np.nan, dtype=np.float32)
         for j, col in enumerate(cols):
@@ -262,6 +251,16 @@ def spearman_abs_corr_topk(X: pd.DataFrame, y: pd.Series, k: Optional[int]) -> p
     if len(y_use) < 2 or y_use.nunique(dropna=True) < 2:
         return X.columns[: min(k, X.shape[1])]
 
+    if np.isfinite(X_use.to_numpy()).all():
+        # Fast path for complete CCLE matrices. Average tied ranks.
+        from scipy.stats import rankdata
+        a = rankdata(X_use.to_numpy(), axis=0)
+        a -= a.mean(axis=0)
+        b = rankdata(y_use.to_numpy())
+        b -= b.mean()
+        norm = np.linalg.norm(a,axis=0)
+        scores = np.divide(abs(b @ a),norm,out=np.full_like(norm,-1.),where=norm>0)
+        return X_use.columns[np.argsort(-scores,kind="stable")[:k]]
     valid_cols = []
     for col in X_use.columns:
         s = pd.to_numeric(X_use[col], errors="coerce")
@@ -305,7 +304,7 @@ def prediction_metrics(y_true: Sequence[float], y_pred: Sequence[float]) -> Dict
     yp = yp0[mask]
     err = yt - yp
     out["test_mse"] = float(np.mean(err ** 2))
-    if len(yt) >= 2 and np.nanstd(yt) > 0 and np.nanstd(yp) > 0:
+    if len(yt) >= 2 and np.ptp(yt) > 0 and np.ptp(yp) > 0:
         out["test_pearson_corr"] = float(np.corrcoef(yt, yp)[0, 1])
     denom = float(np.linalg.norm(yt) * np.linalg.norm(yp))
     if denom > 0:
@@ -326,7 +325,7 @@ def fit_and_score_cv(
     max_param_combos: Optional[int] = None,
     use_gpu: bool = False,
     xgb_threads: Optional[int] = None,
-    use_best_iteration: bool = True,
+    use_best_iteration: bool = True, normalization="none", select_k=0,
 ) -> dict:
     params_list = list(sample_param_combos(param_grid, max_param_combos))
     if not params_list:
@@ -344,8 +343,13 @@ def fit_and_score_cv(
     y_values = y_train.to_numpy(dtype=np.float32, copy=False)
 
     for tr_idx, va_idx in kf.split(X_values):
-        Xtr = X_values[tr_idx]
-        Xva = X_values[va_idx]
+        raw = X_train_sel.iloc[tr_idx]
+        norm = fit_normalizer(raw, normalization)
+        fit = apply_normalizer_to_frame(raw, norm)
+        valid = apply_normalizer_to_frame(X_train_sel.iloc[va_idx], norm)
+        features = spearman_abs_corr_topk(fit, y_train.iloc[tr_idx], select_k)
+        Xtr = fit[features].to_numpy(dtype=np.float32)
+        Xva = valid[features].to_numpy(dtype=np.float32)
         ytr = y_values[tr_idx]
         yva = y_values[va_idx]
         for j, params in enumerate(params_list):
@@ -365,8 +369,7 @@ def fit_and_score_cv(
                 if use_best_iteration and int(early_stopping_rounds or 0) > 0:
                     best_rounds[j].append(best_iteration_count(est, int(params.get("n_estimators", 100))))
             except Exception as e:
-                print(f"WARNING: CV fit failed for params={params}: {type(e).__name__}: {e}")
-                avg_mse[j] += 1e6 / n_splits
+                raise RuntimeError(f"CV failed for {params}") from e
 
     best_idx = int(np.argmin(avg_mse))
     best_params = dict(params_list[best_idx])
@@ -472,14 +475,14 @@ def train_test_pipeline_for_protein(
 
     best_params = fit_and_score_cv(
         param_grid,
-        X_train_sel,
+        X_train_raw,
         y_train,
         int(n_splits),
         early_stopping_rounds=int(early_stopping_rounds),
         max_param_combos=max_param_combos,
         use_gpu=use_gpu,
         xgb_threads=xgb_threads,
-        use_best_iteration=True,
+        use_best_iteration=True, normalization=normalization, select_k=select_k,
     )
 
     eval_model = fit_xgb(
@@ -492,22 +495,9 @@ def train_test_pipeline_for_protein(
     y_pred = eval_model.predict(X_test_sel.to_numpy(dtype=np.float32, copy=False))
     metrics = prediction_metrics(y_test.to_numpy(dtype=float), y_pred)
 
-    # Final model trained on all Dataset 1 samples using parameters selected from the train split.
-    final_normalizer = fit_normalizer(X_raw, normalization)
-    X_all_norm = apply_normalizer_to_frame(X_raw, final_normalizer)
-    kept_final = spearman_abs_corr_topk(X_all_norm, y_aligned, int(select_k))
-    X_all_sel = X_all_norm[kept_final]
-
-    final_model = fit_xgb(
-        clean_params(best_params),
-        X_all_sel.to_numpy(dtype=np.float32, copy=False),
-        y_aligned.to_numpy(dtype=np.float32, copy=False),
-        use_gpu=use_gpu,
-        xgb_threads=xgb_threads,
-    )
-
+    final_normalizer, kept_final, final_model = eval_normalizer, kept_eval, eval_model
     artifact = {
-        "artifact_kind": "final_all_samples_model_after_80_20_evaluation",
+        "artifact_kind": "development_xgb_model",
         "protein": protein_name,
         "model": final_model,
         "params": clean_params(best_params),
@@ -515,8 +505,8 @@ def train_test_pipeline_for_protein(
         "selected_features": list(map(str, kept_final)),
         "normalizer": final_normalizer,
         "feature_selector": "spearman_prefilter",
-        "n_training_samples": int(len(y_aligned)),
-        "training_samples": list(map(str, X_raw.index)),
+        "n_training_samples": int(len(y_train)),
+        "training_samples": list(map(str, X_train_raw.index)),
         "xgboost_version": xgb.__version__,
         "use_gpu": bool(use_gpu),
         "xgb_threads": default_xgb_threads(xgb_threads),
@@ -535,7 +525,7 @@ def train_test_pipeline_for_protein(
         "best_params": clean_params(best_params),
         "selected_features": list(map(str, kept_final)),
         "proteomics_orientation": proteomics_orientation,
-        "model_note": "Final model is trained on all Dataset 1 samples after 80/20 test metrics were computed.",
+        "model_note": "Same development-only fit for evaluation and transfer.",
     }
 
     return {
@@ -642,7 +632,7 @@ def save_minimal_8020_h5(
         h5.attrs["format"] = "minimal_8020_xgboost_h5"
         h5.attrs["format_version"] = "1.0"
         h5.attrs["protein"] = str(summary["protein"])
-        h5.attrs["model_kind"] = "final_all_samples_model"
+        h5.attrs["model_kind"] = "development_xgb_model"
         h5.attrs["compression"] = f"hdf5_gzip_{int(compression_level)}_shuffle_fletcher32_plus_model_pickle_xz_extreme"
 
         g = h5.create_group("metrics")

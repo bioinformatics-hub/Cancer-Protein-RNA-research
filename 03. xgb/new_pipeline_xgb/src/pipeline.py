@@ -20,7 +20,7 @@ def parse_args():
     p = argparse.ArgumentParser(
         description=(
             "Run an 80/20 XGBoost protein pipeline. The saved H5 contains only the requested "
-            "minimal metrics/metadata plus a final model trained on all Dataset 1 samples."
+            "minimal metrics/metadata plus a final model trained on development samples only."
         )
     )
 
