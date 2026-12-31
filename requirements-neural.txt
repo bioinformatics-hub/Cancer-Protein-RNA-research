@@ -1,0 +1,5 @@
+-r requirements-pn.txt
+torch==2.6.0
+einops==0.8.1
+local-attention==1.11.2
+performer-pytorch==1.1.4

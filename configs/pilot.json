@@ -1,0 +1,49 @@
+{
+  "acs_k": 100,
+  "aggregation": [
+    "balanced"
+  ],
+  "block": 24,
+  "cascade": true,
+  "epochs": 20,
+  "experiments": [
+    "ccle"
+  ],
+  "include_status": [],
+  "inner_folds": 3,
+  "inner_min_n": 15,
+  "k": 128,
+  "limit": 24,
+  "min_fraction": 0.5,
+  "min_inner": 3,
+  "min_n": 30,
+  "min_train": 15,
+  "models": [
+    "linear",
+    "en",
+    "xgb"
+  ],
+  "norms": [
+    "z",
+    "rank",
+    "q50"
+  ],
+  "order": [
+    "linear",
+    "en",
+    "xgb"
+  ],
+  "repeats": 5,
+  "seed": 42,
+  "sizes": [
+    100,
+    200,
+    369,
+    500,
+    1000,
+    1500
+  ],
+  "threads": 2,
+  "threshold": 0.5,
+  "trees": 40
+}
